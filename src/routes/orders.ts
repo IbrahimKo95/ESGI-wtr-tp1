@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { db } from "../db.js";
+import { broadcast } from "../sse.js";
 import type { Order, Product, User } from "../types.js";
 
 const router = Router();
@@ -11,7 +12,23 @@ async function autoDeliver(id: number) {
 
   order.status = "delivered";
   await db.push("/orders", orders);
+  broadcast("order-status", order);
 }
+
+router.get("/", async (_req, res) => {
+  const orders = (await db.getData("/orders")) as Order[];
+  res.json(orders);
+});
+
+router.get("/:id", async (req, res) => {
+  const orders = (await db.getData("/orders")) as Order[];
+  const order = orders.find((o) => o.id === Number(req.params.id));
+  if (!order) {
+    res.status(404).json({ error: "Commande introuvable" });
+    return;
+  }
+  res.json(order);
+});
 
 router.post("/", async (req, res) => {
   const { userId, productId, quantity } = (req.body ?? {}) as Order;
@@ -53,6 +70,8 @@ router.post("/", async (req, res) => {
   };
   await db.push("/orders[]", order);
 
+  broadcast("order-created", order);
+  broadcast("stock-updated", product);
   res.status(201).json(order);
 });
 
@@ -75,6 +94,7 @@ router.patch("/:id/advance", async (req, res) => {
   }
 
   await db.push("/orders", orders);
+  broadcast("order-status", order);
   res.json(order);
 });
 
@@ -100,6 +120,9 @@ router.patch("/:id/cancel", async (req, res) => {
 
   order.status = "cancelled";
   await db.push("/orders", orders);
+
+  broadcast("order-cancelled", order);
+  if (product) broadcast("stock-updated", product);
   res.json(order);
 });
 
