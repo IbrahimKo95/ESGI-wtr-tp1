@@ -1,5 +1,12 @@
 {
-  "users": [],
-  "products": [],
+  "users": [
+    { "id": 1, "name": "John Doe", "username": "jdoe", "email": "jdoe@example.com" },
+    { "id": 2, "name": "Jane Doe", "username": "jadoe", "email": "jadoe@example.com" }
+  ],
+  "products": [
+    { "id": 1, "name": "Clavier", "stock": 10 },
+    { "id": 2, "name": "Souris", "stock": 5 },
+    { "id": 3, "name": "Écran", "stock": 3 }
+  ],
   "orders": []
 }
