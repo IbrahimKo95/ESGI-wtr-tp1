@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "../db.js";
-import { broadcast } from "../sse.js";
+import { broadcast, orderStream } from "../sse.js";
 import type { Order, Product, User } from "../types.js";
 
 const router = Router();
@@ -12,12 +12,22 @@ async function autoDeliver(id: number) {
 
   order.status = "delivered";
   await db.push("/orders", orders);
-  broadcast("order-status", order);
+  broadcast("order-status", order, order.id);
 }
 
 router.get("/", async (_req, res) => {
   const orders = (await db.getData("/orders")) as Order[];
   res.json(orders);
+});
+
+router.get("/:id/stream", async (req, res) => {
+  const orders = (await db.getData("/orders")) as Order[];
+  const order = orders.find((o) => o.id === Number(req.params.id));
+  if (!order) {
+    res.status(404).json({ error: "Commande introuvable" });
+    return;
+  }
+  orderStream(order.id, res);
 });
 
 router.get("/:id", async (req, res) => {
@@ -70,7 +80,7 @@ router.post("/", async (req, res) => {
   };
   await db.push("/orders[]", order);
 
-  broadcast("order-created", order);
+  broadcast("order-created", order, order.id);
   broadcast("stock-updated", product);
   res.status(201).json(order);
 });
@@ -94,7 +104,7 @@ router.patch("/:id/advance", async (req, res) => {
   }
 
   await db.push("/orders", orders);
-  broadcast("order-status", order);
+  broadcast("order-status", order, order.id);
   res.json(order);
 });
 
@@ -121,7 +131,7 @@ router.patch("/:id/cancel", async (req, res) => {
   order.status = "cancelled";
   await db.push("/orders", orders);
 
-  broadcast("order-cancelled", order);
+  broadcast("order-cancelled", order, order.id);
   if (product) broadcast("stock-updated", product);
   res.json(order);
 });

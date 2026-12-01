@@ -1,11 +1,51 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Suivi de commande</title>
 </head>
 <body>
-    
+    <h1>Suivi de commande</h1>
+    <p id="order"></p>
+    <p>Statut : <strong id="status">...</strong></p>
+
+    <script>
+        const labels = {
+            preparing: "En préparation",
+            shipped: "Expédiée",
+            delivered: "Livrée",
+            cancelled: "Annulée",
+        };
+
+        const id = new URLSearchParams(location.search).get("id");
+        let productName = "";
+
+        function render(order) {
+            document.getElementById("order").textContent =
+                `Commande n°${order.id} : ${productName}, quantité ${order.quantity}`;
+            document.getElementById("status").textContent = labels[order.status];
+        }
+
+        async function start() {
+            const res = await fetch(`/orders/${id}`);
+            if (!res.ok) {
+                document.getElementById("status").textContent = "Commande introuvable";
+                return;
+            }
+            const order = await res.json();
+
+            const products = await (await fetch("/products")).json();
+            productName = products.find((p) => p.id === order.productId).name;
+
+            render(order);
+
+            const source = new EventSource(`/orders/${id}/stream`);
+            source.addEventListener("order-status", (e) => render(JSON.parse(e.data)));
+            source.addEventListener("order-cancelled", (e) => render(JSON.parse(e.data)));
+        }
+
+        start();
+    </script>
 </body>
 </html>
